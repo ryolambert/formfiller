@@ -94,12 +94,21 @@ class SettingsCache {
       'ignoreHidden',
       'ignoreFilled',
       'ignoreDomains',
+      'approvedDomains',
+      'approvedUrls',
+      'requireApprovedSite',
       'customFields',
       'enableLabelMatching',
       'enableSound',
       'enableAIDetection',
       'aiConfidenceThreshold',
-      'defaultPassword'
+      'defaultPassword',
+      'fillPasswords',
+      'minAge',
+      'maxAge',
+      'enableFileInput',
+      'fileInputTypes',
+      'disableIframeFill'
     ];
 
     const settings = await chrome.storage.local.get(keys);
@@ -150,16 +159,21 @@ class SettingsCache {
       'ignoreHidden',
       'ignoreFilled',
       'ignoreDomains',
+      'approvedDomains',
+      'approvedUrls',
+      'requireApprovedSite',
       'customFields',
       'enableLabelMatching',
       'enableSound',
       'enableAIDetection',
       'aiConfidenceThreshold',
       'defaultPassword',
+      'fillPasswords',
       'minAge',
       'maxAge',
       'enableFileInput',
-      'fileInputTypes'
+      'fileInputTypes',
+      'disableIframeFill'
     ];
 
     if (settingsKeys.includes(key)) {
@@ -182,16 +196,21 @@ class SettingsCache {
       'ignoreHidden',
       'ignoreFilled',
       'ignoreDomains',
+      'approvedDomains',
+      'approvedUrls',
+      'requireApprovedSite',
       'customFields',
       'enableLabelMatching',
       'enableSound',
       'enableAIDetection',
       'aiConfidenceThreshold',
       'defaultPassword',
+      'fillPasswords',
       'minAge',
       'maxAge',
       'enableFileInput',
-      'fileInputTypes'
+      'fileInputTypes',
+      'disableIframeFill'
     ];
 
     for (const key of settingsKeys) {

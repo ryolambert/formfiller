@@ -3,7 +3,7 @@ import type { ExtensionMessage, MessageResponse, FormFillerSettings } from './ty
 import { updateFakerLocale } from './helpers/fakerLocale';
 import { initGlobalErrorHandler, logError, getUserFriendlyMessage } from './helpers/errorHandler';
 import { settingsCache } from './helpers/settingsCache';
-import { cachedParseIgnoreDomains } from './helpers/computedCache';
+import { isCurrentLocationApproved, shouldIgnoreDomain } from './helpers/domainUtils';
 import { fillAll } from './helpers/fillAll';
 import { undoFill, canUndo, clearAllFields } from './helpers/clearUndo';
 import { fillSingleField } from './helpers/fillSingleField';
@@ -15,7 +15,12 @@ import { logger } from './helpers/logger';
 initGlobalErrorHandler();
 
 // Store the last focused element for context menu
-let lastFocusedElement: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null = null;
+let lastFocusedElement: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null =
+  document.activeElement instanceof HTMLInputElement ||
+  document.activeElement instanceof HTMLTextAreaElement ||
+  document.activeElement instanceof HTMLSelectElement
+    ? document.activeElement
+    : null;
 
 // Mutex flag to prevent concurrent fill operations
 let isFilling = false;
@@ -61,6 +66,36 @@ void (async () => {
   }
 })();
 
+const getRuntimeSettings = async (): Promise<FormFillerSettings> => {
+  const settings = await settingsCache.getSettings();
+
+  return {
+    ignoreHidden: settings.ignoreHidden !== false,
+    enableLabelMatching: settings.enableLabelMatching !== false,
+    enableAIDetection: settings.enableAIDetection !== false,
+    minAge: settings.minAge ?? 18,
+    maxAge: settings.maxAge ?? 65,
+    enableFileInput: settings.enableFileInput === true,
+    disableIframeFill: settings.disableIframeFill !== false,
+    fillPasswords: settings.fillPasswords === true,
+    requireApprovedSite: settings.requireApprovedSite !== false,
+    ...settings
+  };
+};
+
+const isActionAllowed = (settings: FormFillerSettings): boolean => {
+  if (!isCurrentLocationApproved(settings)) {
+    showNotification('Form Filler is not approved for this site', 'warning');
+    return false;
+  }
+
+  if (shouldIgnoreDomain(settings.ignoreDomains)) {
+    return false;
+  }
+
+  return true;
+};
+
 // Listen for messages from the extension (background/popup)
 chrome.runtime.onMessage.addListener(
   (
@@ -88,7 +123,7 @@ chrome.runtime.onMessage.addListener(
           }
 
           // Use settings cache for faster access
-          const settings = await settingsCache.getSettings();
+          const settings = await getRuntimeSettings();
 
           if (request.locale) {
             updateFakerLocale(request.locale);
@@ -96,12 +131,8 @@ chrome.runtime.onMessage.addListener(
             updateFakerLocale(settings.locale);
           }
 
-          // Check ignoreDomains
-          const ignoreDomains = cachedParseIgnoreDomains(settings.ignoreDomains || '');
-          const currentDomain = window.location.hostname;
-
-          if (ignoreDomains.some(domain => currentDomain.endsWith(domain))) {
-            sendResponse({ status: 'ignored-domain' });
+          if (!isActionAllowed(settings)) {
+            sendResponse({ status: 'blocked-domain' });
             return;
           }
 
@@ -127,7 +158,7 @@ chrome.runtime.onMessage.addListener(
           sendResponse({ status: 'filled' });
         } catch (error) {
           const err = error instanceof Error ? error : new Error(String(error));
-          logError('Fill Form', err, { domain: window.location.hostname });
+          logError('Fill Form', err);
 
           // Show user-friendly error
           showNotification(getUserFriendlyMessage(err), 'error');
@@ -143,42 +174,58 @@ chrome.runtime.onMessage.addListener(
 
     // Handle UNDO action
     if (request && request.type === 'UNDO_FILL') {
-      try {
-        if (canUndo()) {
-          const result = undoFill();
-          if (result.success) {
-            showNotification(`↶ ${result.message}`, 'success');
-          } else {
-            showNotification(result.message, 'warning');
+      void (async () => {
+        try {
+          const settings = await getRuntimeSettings();
+          if (!isActionAllowed(settings)) {
+            sendResponse({ status: 'blocked-domain' });
+            return;
           }
-          sendResponse({ status: 'undone', count: result.count || 0 });
-        } else {
-          showNotification('⚠ No history available to undo', 'warning');
-          sendResponse({ status: 'no-history' });
+
+          if (canUndo()) {
+            const result = undoFill();
+            if (result.success) {
+              showNotification(`↶ ${result.message}`, 'success');
+            } else {
+              showNotification(result.message, 'warning');
+            }
+            sendResponse({ status: 'undone', count: result.count || 0 });
+          } else {
+            showNotification('⚠ No history available to undo', 'warning');
+            sendResponse({ status: 'no-history' });
+          }
+        } catch (error) {
+          const err = error instanceof Error ? error : new Error(String(error));
+          logError('Undo Fill', err);
+          sendResponse({ status: 'error' });
         }
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        logError('Undo Fill', err);
-        sendResponse({ status: 'error' });
-      }
+      })();
       return true;
     }
 
     // Handle CLEAR action
     if (request && request.type === 'CLEAR_FORM') {
-      try {
-        const result = clearAllFields();
-        if (result.count && result.count > 0) {
-          showNotification(`🗑 ${result.message}`, 'success');
-        } else {
-          showNotification('⚠ No fields to clear', 'warning');
+      void (async () => {
+        try {
+          const settings = await getRuntimeSettings();
+          if (!isActionAllowed(settings)) {
+            sendResponse({ status: 'blocked-domain' });
+            return;
+          }
+
+          const result = clearAllFields();
+          if (result.count && result.count > 0) {
+            showNotification(`🗑 ${result.message}`, 'success');
+          } else {
+            showNotification('⚠ No fields to clear', 'warning');
+          }
+          sendResponse({ status: 'cleared', count: result.count || 0 });
+        } catch (error) {
+          const err = error instanceof Error ? error : new Error(String(error));
+          logError('Clear Form', err);
+          sendResponse({ status: 'error' });
         }
-        sendResponse({ status: 'cleared', count: result.count || 0 });
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        logError('Clear Form', err);
-        sendResponse({ status: 'error' });
-      }
+      })();
       return true;
     }
 
@@ -192,19 +239,19 @@ chrome.runtime.onMessage.addListener(
 
       void (async () => {
         try {
-          const settings = await settingsCache.getMultiple<Record<string, unknown>>([
-            'locale',
-            'customFields',
-            'enableLabelMatching',
-            'defaultPassword'
-          ]);
+          const settings = await getRuntimeSettings();
+
+          if (!isActionAllowed(settings)) {
+            sendResponse({ status: 'blocked-domain' });
+            return;
+          }
 
           if (settings.locale) {
-            updateFakerLocale(settings.locale as string);
+            updateFakerLocale(settings.locale);
           }
 
           if (lastFocusedElement) {
-            fillSingleField(lastFocusedElement, settings as FormFillerSettings);
+            fillSingleField(lastFocusedElement, settings);
             sendResponse({ status: 'filled', count: 1 });
           }
         } catch (error) {

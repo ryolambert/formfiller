@@ -6,6 +6,7 @@
 import type { FormFillerSettings, CustomField } from '../types';
 import { logger } from './logger.js';
 import { isRegexSafe, sanitizeCustomFieldPattern } from './security.js';
+import { parseDomainList } from './domainUtils.js';
 
 interface ValidationResult {
   valid: boolean;
@@ -91,6 +92,73 @@ function validateIgnoreDomains(domains: string): ValidationResult {
 
     if (domain.length > 253) {
       result.errors.push(`Domain too long: ${domain}`);
+      result.valid = false;
+    }
+  }
+
+  return result;
+}
+
+function validateApprovedDomains(domains: string): ValidationResult {
+  const result: ValidationResult = {
+    valid: true,
+    errors: [],
+    warnings: []
+  };
+
+  if (!domains.trim()) {
+    return result;
+  }
+
+  for (const domain of parseDomainList(domains)) {
+    const domainRegex = /^(localhost|([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}|(\d{1,3}\.){3}\d{1,3})$/;
+
+    if (!domainRegex.test(domain)) {
+      result.errors.push(`Invalid approved domain: ${domain}`);
+      result.valid = false;
+    }
+
+    if (domain.length > 253) {
+      result.errors.push(`Domain too long: ${domain}`);
+      result.valid = false;
+    }
+  }
+
+  return result;
+}
+
+function validateApprovedUrls(urls: string): ValidationResult {
+  const result: ValidationResult = {
+    valid: true,
+    errors: [],
+    warnings: []
+  };
+
+  if (!urls.trim()) {
+    return result;
+  }
+
+  const urlPatterns = urls
+    .split(/\n|,/)
+    .map(url => url.trim())
+    .filter(Boolean);
+
+  for (const pattern of urlPatterns) {
+    if (!/^https?:\/\//i.test(pattern)) {
+      result.errors.push(`Approved URL must start with http:// or https://: ${pattern}`);
+      result.valid = false;
+      continue;
+    }
+
+    if (pattern.length > 2048) {
+      result.errors.push(`Approved URL pattern too long: ${pattern.substring(0, 80)}...`);
+      result.valid = false;
+    }
+
+    try {
+      new URL(pattern.replace(/\*/g, 'wildcard'));
+    } catch {
+      result.errors.push(`Invalid approved URL pattern: ${pattern}`);
       result.valid = false;
     }
   }
@@ -225,6 +293,20 @@ export function validateSettings(settings: Partial<FormFillerSettings>): Validat
     result.valid = result.valid && ignoreDomainsResult.valid;
   }
 
+  if (settings.approvedDomains) {
+    const approvedDomainsResult = validateApprovedDomains(settings.approvedDomains);
+    result.errors.push(...approvedDomainsResult.errors);
+    result.warnings.push(...approvedDomainsResult.warnings);
+    result.valid = result.valid && approvedDomainsResult.valid;
+  }
+
+  if (settings.approvedUrls) {
+    const approvedUrlsResult = validateApprovedUrls(settings.approvedUrls);
+    result.errors.push(...approvedUrlsResult.errors);
+    result.warnings.push(...approvedUrlsResult.warnings);
+    result.valid = result.valid && approvedUrlsResult.valid;
+  }
+
   if (settings.customFields && Array.isArray(settings.customFields)) {
     const customFieldsResult = validateCustomFields(settings.customFields);
     result.errors.push(...customFieldsResult.errors);
@@ -257,6 +339,18 @@ export function sanitizeSettings(
 
   if (sanitized.ignoreDomains && typeof sanitized.ignoreDomains === 'string') {
     sanitized.ignoreDomains = sanitized.ignoreDomains.trim().toLowerCase();
+  }
+
+  if (sanitized.approvedDomains && typeof sanitized.approvedDomains === 'string') {
+    sanitized.approvedDomains = parseDomainList(sanitized.approvedDomains).join('\n');
+  }
+
+  if (sanitized.approvedUrls && typeof sanitized.approvedUrls === 'string') {
+    sanitized.approvedUrls = sanitized.approvedUrls
+      .split(/\n|,/)
+      .map(url => url.trim())
+      .filter(Boolean)
+      .join('\n');
   }
 
   // Sanitize custom fields

@@ -20,7 +20,9 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
   // Set context for date generation with min/max age
   setInputFillerContext({
     minAge: settings.minAge ?? 18,
-    maxAge: settings.maxAge ?? 65
+    maxAge: settings.maxAge ?? 65,
+    defaultPassword: settings.fillPasswords === true ? settings.defaultPassword?.trim() : undefined,
+    fillPasswords: settings.fillPasswords === true
   });
 
   // Handle file inputs if enabled
@@ -95,6 +97,11 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
       continue;
     }
 
+    const detectedInputType = getElmType(input);
+    if (detectedInputType === 'password' && settings.fillPasswords !== true) {
+      continue;
+    }
+
     // PRIORITY 1: Custom fields override
     const customField = matchCustomField(
       input,
@@ -104,9 +111,10 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
     if (customField) {
       if (customField.type === 'list') {
         // Check if this is a password field and defaultPassword is set
-        const detectedType = getElmType(input);
+        const detectedType = detectedInputType;
         if (
           detectedType === 'password' &&
+          settings.fillPasswords === true &&
           settings.defaultPassword &&
           settings.defaultPassword.trim() !== ''
         ) {
@@ -133,13 +141,14 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
             // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
           }
         } else {
-          const label = getElmType(input);
+          const label = detectedInputType;
           const japanLabel = getElmJapanType(input);
 
           // Check if it's a password field and defaultPassword is set
           let value: string;
           if (
             label === 'password' &&
+            settings.fillPasswords === true &&
             settings.defaultPassword &&
             settings.defaultPassword.trim() !== ''
           ) {
@@ -154,9 +163,10 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
       } else if (customField.type === 'faker' && customField.faker) {
         // Handle Faker.js data type
         // First check if this is a password field and defaultPassword is set
-        const detectedType = getElmType(input);
+        const detectedType = detectedInputType;
         if (
           detectedType === 'password' &&
+          settings.fillPasswords === true &&
           settings.defaultPassword &&
           settings.defaultPassword.trim() !== ''
         ) {
@@ -190,7 +200,7 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
 
             if (!isPathSafe) {
               logger.warn('Unsafe faker path detected:', customField.faker);
-              const label = getElmType(input);
+              const label = detectedInputType;
               const japanLabel = getElmJapanType(input);
               input.value = generateInputValue(label, input, japanLabel);
             } else {
@@ -218,13 +228,14 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
                 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
               } else {
                 // Fallback if path is invalid
-                const label = getElmType(input);
+                const label = detectedInputType;
                 const japanLabel = getElmJapanType(input);
 
                 // Check if it's a password field and defaultPassword is set
                 let value: string;
                 if (
                   label === 'password' &&
+                  settings.fillPasswords === true &&
                   settings.defaultPassword &&
                   settings.defaultPassword.trim() !== ''
                 ) {
@@ -240,13 +251,14 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
           } catch (error) {
             // Fallback on error
             logger.warn('Error using Faker path:', customField.faker, error);
-            const label = getElmType(input);
+            const label = detectedInputType;
             const japanLabel = getElmJapanType(input);
 
             // Check if it's a password field and defaultPassword is set
             let value: string;
             if (
               label === 'password' &&
+              settings.fillPasswords === true &&
               settings.defaultPassword &&
               settings.defaultPassword.trim() !== ''
             ) {
@@ -262,13 +274,14 @@ const fillInputs = async (settings: FormFillerSettings = {}): Promise<void> => {
       }
     } else {
       // PRIORITY 2: Standard detection (AI or rule-based)
-      const label = getElmType(input);
+      const label = detectedInputType;
       const japanLabel = getElmJapanType(input);
 
       // Check if it's a password field and defaultPassword is set
       let value: string;
       if (
         label === 'password' &&
+        settings.fillPasswords === true &&
         settings.defaultPassword &&
         settings.defaultPassword.trim() !== ''
       ) {

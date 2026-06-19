@@ -1,5 +1,6 @@
 // tests/helpers/defaultPassword.test.js
 import { fillSingleField } from '../../helpers/fillSingleField';
+import { resetInputFillerContext } from '../../forms/inputFillers';
 
 // Mock modules
 jest.mock('../../helpers/fakerLocale', () => ({
@@ -62,6 +63,7 @@ describe('Default Password Priority', () => {
 
   afterEach(() => {
     document.body.removeChild(container);
+    resetInputFillerContext();
   });
 
   describe('fillSingleField - Password field with defaultPassword', () => {
@@ -72,7 +74,8 @@ describe('Default Password Priority', () => {
       container.appendChild(input);
 
       const settings = {
-        defaultPassword: 'MyTestPassword123'
+        defaultPassword: 'MyTestPassword123',
+        fillPasswords: true
       };
 
       fillSingleField(input, settings);
@@ -80,7 +83,7 @@ describe('Default Password Priority', () => {
       expect(input.value).toBe('MyTestPassword123');
     });
 
-    test('should use random password when defaultPassword is not set', () => {
+    test('should skip password fields when password filling is disabled', () => {
       const input = document.createElement('input');
       input.type = 'password';
       input.name = 'password';
@@ -90,7 +93,7 @@ describe('Default Password Priority', () => {
 
       fillSingleField(input, settings);
 
-      expect(input.value).toBe('randomPassword123');
+      expect(input.value).toBe('');
     });
 
     test('should use random password when defaultPassword is empty string', () => {
@@ -100,7 +103,8 @@ describe('Default Password Priority', () => {
       container.appendChild(input);
 
       const settings = {
-        defaultPassword: ''
+        defaultPassword: '',
+        fillPasswords: true
       };
 
       fillSingleField(input, settings);
@@ -116,6 +120,7 @@ describe('Default Password Priority', () => {
 
       const settings = {
         defaultPassword: 'MyTestPassword123',
+        fillPasswords: true,
         customFields: [
           {
             field: 'user_password',
@@ -139,6 +144,7 @@ describe('Default Password Priority', () => {
 
       const settings = {
         defaultPassword: 'MyTestPassword123',
+        fillPasswords: true,
         customFields: [
           {
             field: 'email',
@@ -164,6 +170,7 @@ describe('Default Password Priority', () => {
 
       const settings = {
         defaultPassword: 'Priority123',
+        fillPasswords: true,
         customFields: [
           {
             field: 'pwd',
@@ -189,6 +196,7 @@ describe('Default Password Priority', () => {
 
       const settings = {
         defaultPassword: 'ShouldNotBeUsed',
+        fillPasswords: true,
         customFields: [
           {
             field: 'username',
@@ -213,7 +221,8 @@ describe('Default Password Priority', () => {
       container.appendChild(input);
 
       const settings = {
-        defaultPassword: '   '
+        defaultPassword: '   ',
+        fillPasswords: true
       };
 
       fillSingleField(input, settings);
@@ -229,7 +238,8 @@ describe('Default Password Priority', () => {
       container.appendChild(input);
 
       const settings = {
-        defaultPassword: 'P@ssw0rd!#$%^&*()'
+        defaultPassword: 'P@ssw0rd!#$%^&*()',
+        fillPasswords: true
       };
 
       fillSingleField(input, settings);
@@ -244,7 +254,8 @@ describe('Default Password Priority', () => {
       container.appendChild(input);
 
       const settings = {
-        defaultPassword: 'パスワード123'
+        defaultPassword: 'パスワード123',
+        fillPasswords: true
       };
 
       fillSingleField(input, settings);

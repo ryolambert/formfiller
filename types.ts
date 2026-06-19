@@ -9,12 +9,16 @@ export interface FormFillerSettings {
   ignoreHidden?: boolean;
   ignoreFilled?: boolean;
   ignoreDomains?: string;
+  approvedDomains?: string;
+  approvedUrls?: string;
+  requireApprovedSite?: boolean;
   customFields?: CustomField[];
   enableLabelMatching?: boolean;
   enableSound?: boolean;
   aiConfidenceThreshold?: number;
   enableAIDetection?: boolean;
   defaultPassword?: string;
+  fillPasswords?: boolean;
   // Date range settings for birthdate generation
   minAge?: number;
   maxAge?: number;
@@ -79,7 +83,16 @@ export interface ExtensionMessage {
 }
 
 export interface MessageResponse {
-  status: 'filled' | 'undone' | 'cleared' | 'ignored-domain' | 'no-history' | 'no-field' | 'error';
+  status:
+    | 'filled'
+    | 'undone'
+    | 'cleared'
+    | 'ignored-domain'
+    | 'blocked-domain'
+    | 'busy'
+    | 'no-history'
+    | 'no-field'
+    | 'error';
   count?: number;
 }
 

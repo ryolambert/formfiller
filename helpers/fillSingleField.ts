@@ -3,7 +3,7 @@
 
 import { faker } from './fakerLocale.js';
 import { getElmType, getElmJapanType } from './typeDetection.js';
-import { generateInputValue } from '../forms/inputFillers.js';
+import { generateInputValue, setInputFillerContext } from '../forms/inputFillers.js';
 import { matchCustomField } from './customFieldMatcher.js';
 import type { FormFillerSettings } from '../types';
 import { showNotification } from './visualFeedback.js';
@@ -69,6 +69,16 @@ const fillInputField = (input: HTMLInputElement, settings: FormFillerSettings): 
     return;
   }
 
+  const fieldType = getElmType(input);
+  if (fieldType === 'password' && settings.fillPasswords !== true) {
+    showNotification('Password fields are disabled in Form Filler settings', 'warning');
+    return;
+  }
+  setInputFillerContext({
+    defaultPassword: settings.fillPasswords === true ? settings.defaultPassword?.trim() : undefined,
+    fillPasswords: settings.fillPasswords === true
+  });
+
   // Handle checkboxes and radios
   if (inputType === 'checkbox') {
     input.checked = Math.random() > 0.5;
@@ -86,9 +96,9 @@ const fillInputField = (input: HTMLInputElement, settings: FormFillerSettings): 
   if (customField) {
     if (customField.type === 'list') {
       // Check if this is a password field and defaultPassword is set
-      const detectedType = getElmType(input);
       if (
-        detectedType === 'password' &&
+        fieldType === 'password' &&
+        settings.fillPasswords === true &&
         settings.defaultPassword &&
         settings.defaultPassword.trim() !== ''
       ) {
@@ -126,19 +136,19 @@ const fillInputField = (input: HTMLInputElement, settings: FormFillerSettings): 
           return;
         }
       } catch (error) {
-        logger.warn(`Error using Faker path: ${customField.faker}`, error as Error);
+        logger.warn(`Error using Faker path: ${customField.faker}`, error);
       }
     }
   }
 
   // Detect field type and generate value
-  const fieldType = getElmType(input);
   const japanType = getElmJapanType(input);
 
   // Check if it's a password field and defaultPassword is set
   let value: string;
   if (
     fieldType === 'password' &&
+    settings.fillPasswords === true &&
     settings.defaultPassword &&
     settings.defaultPassword.trim() !== ''
   ) {
@@ -156,7 +166,7 @@ const fillInputField = (input: HTMLInputElement, settings: FormFillerSettings): 
 const fillTextareaField = (textarea: HTMLTextAreaElement, settings: FormFillerSettings): void => {
   // Check for custom field match
   const customField = matchCustomField(
-    textarea as unknown as HTMLInputElement,
+    textarea,
     settings.customFields,
     settings.enableLabelMatching
   );

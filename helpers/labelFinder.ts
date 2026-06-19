@@ -202,7 +202,7 @@ export const findClosestLabel = (
       'label, span, div, p, td, th, legend, dt, strong, h1, h2, h3, h4, h5, h6'
     );
 
-    for (const labelEl of potentialLabels) {
+    for (const labelEl of Array.from(potentialLabels)) {
       const label = labelEl as HTMLElement;
 
       // Skip the input itself and its descendants
@@ -236,7 +236,7 @@ export const getAllPossibleLabels = (input: HTMLElement | null): string[] => {
 
   // Built-in label association
   if (inputElement.labels && inputElement.labels.length > 0) {
-    for (const label of inputElement.labels) {
+    for (const label of Array.from(inputElement.labels)) {
       const text = label.textContent?.trim();
       if (text) labels.push(text);
     }

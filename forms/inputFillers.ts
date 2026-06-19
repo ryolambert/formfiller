@@ -78,7 +78,7 @@ type FieldType =
   | 'description';
 
 type InputLabel = string;
-type JapanLabel = 'hiragana' | 'katakana' | 'romaji' | '';
+type JapanLabel = string | null | undefined;
 
 /**
  * Settings context for data generation
@@ -87,6 +87,7 @@ interface InputFillerContext {
   minAge?: number;
   maxAge?: number;
   defaultPassword?: string;
+  fillPasswords?: boolean;
   emailProviders?: string[];
 }
 
@@ -324,6 +325,9 @@ function generateInputValue(
       return generateBirthdateTime(fillerContext.minAge, fillerContext.maxAge);
 
     case 'password':
+      if (fillerContext.fillPasswords !== true) {
+        return '';
+      }
       if (fillerContext.defaultPassword) {
         return fillerContext.defaultPassword;
       }

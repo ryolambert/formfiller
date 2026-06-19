@@ -15,17 +15,22 @@ interface StorageSettings {
   ignoreHidden?: boolean;
   ignoreFilled?: boolean;
   ignoreDomains?: string;
+  approvedDomains?: string;
+  approvedUrls?: string;
+  requireApprovedSite?: boolean;
   enableLabelMatching?: boolean;
   enableSound?: boolean;
   enableAIDetection?: boolean;
   aiConfidenceThreshold?: number;
   customFields?: CustomField[];
   defaultPassword?: string;
+  fillPasswords?: boolean;
   // Date range settings
   minAge?: number;
   maxAge?: number;
   // File input settings
   enableFileInput?: boolean;
+  disableIframeFill?: boolean;
 }
 
 @customElement('options-page')
@@ -251,15 +256,20 @@ export class OptionsPage extends LitElement {
         ignoreHidden: result.ignoreHidden !== false,
         ignoreFilled: !!result.ignoreFilled,
         ignoreDomains: result.ignoreDomains || '',
+        approvedDomains: result.approvedDomains || '',
+        approvedUrls: result.approvedUrls || '',
+        requireApprovedSite: result.requireApprovedSite !== false,
         enableLabelMatching: result.enableLabelMatching !== false,
         enableSound: !!result.enableSound,
         enableAIDetection: result.enableAIDetection !== false,
         aiConfidenceThreshold: result.aiConfidenceThreshold || 60,
         customFields: result.customFields || [],
         defaultPassword: result.defaultPassword || '',
+        fillPasswords: result.fillPasswords === true,
         minAge: result.minAge ?? 18,
         maxAge: result.maxAge ?? 65,
-        enableFileInput: result.enableFileInput !== false
+        enableFileInput: result.enableFileInput === true,
+        disableIframeFill: result.disableIframeFill !== false
       };
     });
   }
@@ -321,7 +331,10 @@ export class OptionsPage extends LitElement {
     } catch (error) {
       this.statusType = 'error';
       this.statusMessage = '❌ Failed to save settings. Please try again.';
-      logger.error('Failed to save settings:', error);
+      logger.error(
+        'Failed to save settings:',
+        error instanceof Error ? error : new Error(String(error))
+      );
       setTimeout(() => {
         this.statusMessage = '';
       }, 5000);

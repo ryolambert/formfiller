@@ -7,8 +7,12 @@ interface BehaviorSettings {
   ignoreHidden?: boolean;
   ignoreFilled?: boolean;
   ignoreDomains?: string;
+  approvedDomains?: string;
+  approvedUrls?: string;
+  requireApprovedSite?: boolean;
   enableLabelMatching?: boolean;
   defaultPassword?: string;
+  fillPasswords?: boolean;
   // Date range settings
   minAge?: number;
   maxAge?: number;
@@ -133,6 +137,41 @@ export class BehaviorTab extends LitElement {
   override render() {
     return html`
       <fieldset>
+        <legend>Approved Sites</legend>
+        <label>
+          <input
+            type="checkbox"
+            ?checked=${this.settings.requireApprovedSite !== false}
+            @change=${(e: Event) => this.handleCheckboxChange('requireApprovedSite', e)}
+          />
+          Only run on approved domains or URLs
+        </label>
+        <label style="margin-top: 16px;">
+          Approved domains (one per line):
+          <textarea
+            rows="5"
+            .value=${this.settings.approvedDomains || ''}
+            @input=${(e: Event) => this.handleTextChange('approvedDomains', e)}
+            placeholder="e.g.&#10;localhost&#10;staging.example.com"
+          ></textarea>
+          <i class="help-text">A domain also approves its subdomains.</i>
+        </label>
+        <label style="margin-top: 16px;">
+          Approved URL patterns (one per line):
+          <textarea
+            rows="5"
+            .value=${this.settings.approvedUrls || ''}
+            @input=${(e: Event) => this.handleTextChange('approvedUrls', e)}
+            placeholder="e.g.&#10;https://staging.example.com/signup/*"
+          ></textarea>
+          <i class="help-text">Use full http:// or https:// patterns. Asterisks are allowed.</i>
+        </label>
+        <div class="note">
+          Form Filler stays inactive everywhere else. Leave this enabled for local Safari installs.
+        </div>
+      </fieldset>
+
+      <fieldset>
         <legend>Field Filtering</legend>
         <label>
           Ignore fields with these keywords (comma-separated):
@@ -213,15 +252,25 @@ export class BehaviorTab extends LitElement {
       <fieldset>
         <legend>Default Password</legend>
         <label>
+          <input
+            type="checkbox"
+            ?checked=${this.settings.fillPasswords === true}
+            @change=${(e: Event) => this.handleCheckboxChange('fillPasswords', e)}
+          />
+          Fill password fields
+        </label>
+        <label>
           Default password for all password fields:
           <input
             type="text"
             .value=${this.settings.defaultPassword || ''}
             @input=${(e: Event) => this.handleTextChange('defaultPassword', e)}
             placeholder="Leave empty to use random passwords"
+            ?disabled=${this.settings.fillPasswords !== true}
           />
           <i class="help-text">
-            If set, all password fields will use this value instead of random passwords.
+            Password fields are skipped unless enabled above. If set, all password fields will use
+            this value instead of random passwords.
             <br />
             Perfect for testing - use the same password (e.g., "123456") for all accounts.
           </i>
@@ -280,7 +329,7 @@ export class BehaviorTab extends LitElement {
         <label>
           <input
             type="checkbox"
-            ?checked=${this.settings.enableFileInput !== false}
+            ?checked=${this.settings.enableFileInput === true}
             @change=${(e: Event) => this.handleCheckboxChange('enableFileInput', e)}
           />
           Enable file input auto-fill (experimental)
@@ -304,7 +353,7 @@ export class BehaviorTab extends LitElement {
         <label>
           <input
             type="checkbox"
-            ?checked=${this.settings.disableIframeFill}
+            ?checked=${this.settings.disableIframeFill !== false}
             @change=${(e: Event) => this.handleCheckboxChange('disableIframeFill', e)}
           />
           Disable form filling in iframes

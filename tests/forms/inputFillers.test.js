@@ -1,7 +1,15 @@
 // inputFillers.test.js
-import { generateInputValue } from '../../forms/inputFillers';
+import {
+  generateInputValue,
+  resetInputFillerContext,
+  setInputFillerContext
+} from '../../forms/inputFillers';
 
 describe('inputFillers', () => {
+  afterEach(() => {
+    resetInputFillerContext();
+  });
+
   describe('generateInputValue', () => {
     test('should generate username', () => {
       const mockInput = document.createElement('input');
@@ -259,8 +267,16 @@ describe('inputFillers', () => {
       expect(typeof result).toBe('string');
     });
 
-    test('should generate password', () => {
+    test('should not generate password unless password filling is enabled', () => {
       const mockInput = document.createElement('input');
+      const result = generateInputValue('password', mockInput);
+
+      expect(result).toBe('');
+    });
+
+    test('should generate password when password filling is enabled', () => {
+      const mockInput = document.createElement('input');
+      setInputFillerContext({ fillPasswords: true });
       const result = generateInputValue('password', mockInput);
 
       expect(result).toBeTruthy();

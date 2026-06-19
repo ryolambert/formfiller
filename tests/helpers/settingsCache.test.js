@@ -183,12 +183,21 @@ describe('SettingsCache', () => {
         'ignoreHidden',
         'ignoreFilled',
         'ignoreDomains',
+        'approvedDomains',
+        'approvedUrls',
+        'requireApprovedSite',
         'customFields',
         'enableLabelMatching',
         'enableSound',
         'enableAIDetection',
         'aiConfidenceThreshold',
-        'defaultPassword'
+        'defaultPassword',
+        'fillPasswords',
+        'minAge',
+        'maxAge',
+        'enableFileInput',
+        'fileInputTypes',
+        'disableIframeFill'
       ]);
       expect(settings.locale).toBe('en');
       expect(settings.ignoreFields).toEqual(['password']);

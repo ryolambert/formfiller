@@ -47,6 +47,7 @@ jest.mock('../../helpers/customFieldMatcher', () => ({
 }));
 
 jest.mock('../../forms/inputFillers', () => ({
+  setInputFillerContext: jest.fn(),
   generateInputValue: jest.fn(type => {
     if (type === 'email') return 'test@example.com';
     if (type === 'phone') return '123-456-7890';
@@ -81,6 +82,13 @@ describe('fillSingleField', () => {
 
     // Clear mocks
     jest.clearAllMocks();
+    const { getElmType } = require('../../helpers/typeDetection');
+    getElmType.mockImplementation(input => {
+      if (input.type === 'password') return 'password';
+      if (input.name?.includes('email')) return 'email';
+      if (input.name?.includes('phone')) return 'phone';
+      return 'text';
+    });
   });
 
   describe('Input Fields', () => {
@@ -158,7 +166,7 @@ describe('fillSingleField', () => {
       getElmType.mockReturnValue('password');
 
       mockInput.type = 'password';
-      const settings = { defaultPassword: 'MySecretPass123' };
+      const settings = { defaultPassword: 'MySecretPass123', fillPasswords: true };
       fillSingleField(mockInput, settings);
       expect(mockInput.value).toBe('MySecretPass123');
     });
@@ -168,9 +176,23 @@ describe('fillSingleField', () => {
       getElmType.mockReturnValue('password');
 
       mockInput.type = 'password';
-      const settings = { defaultPassword: '   ' };
+      const settings = { defaultPassword: '   ', fillPasswords: true };
       fillSingleField(mockInput, settings);
       expect(mockInput.value).toBe('P@ssw0rd123'); // Falls back to generated
+    });
+
+    it('should skip password fields by default', () => {
+      const { getElmType } = require('../../helpers/typeDetection');
+      getElmType.mockReturnValue('password');
+
+      mockInput.type = 'password';
+      fillSingleField(mockInput);
+
+      expect(mockInput.value).toBe('');
+      expect(visualFeedback.showNotification).toHaveBeenCalledWith(
+        'Password fields are disabled in Form Filler settings',
+        'warning'
+      );
     });
 
     it('should handle custom field with list type', () => {
@@ -197,7 +219,7 @@ describe('fillSingleField', () => {
       getElmType.mockReturnValue('password');
 
       mockInput.type = 'password';
-      const settings = { defaultPassword: 'DefaultPass' };
+      const settings = { defaultPassword: 'DefaultPass', fillPasswords: true };
       fillSingleField(mockInput, settings);
       expect(mockInput.value).toBe('DefaultPass');
     });

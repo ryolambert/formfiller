@@ -123,16 +123,18 @@ export class AdvancedTab extends LitElement {
 
   private async exportSettings() {
     try {
-      const settings = await chrome.storage.local.get(null);
+      const exportableSettings = await chrome.storage.local.get(null);
+      delete exportableSettings.defaultPassword;
       const manifest = chrome.runtime.getManifest();
 
       const exportData = {
         _metadata: {
           version: manifest.version,
           exportDate: new Date().toISOString(),
-          extensionName: 'Form Filler'
+          extensionName: 'Form Filler',
+          excludedSecrets: ['defaultPassword']
         },
-        ...settings
+        ...exportableSettings
       };
 
       const dataStr =
@@ -148,7 +150,7 @@ export class AdvancedTab extends LitElement {
       this.showStatus('✓ Settings exported successfully!', 'success');
     } catch (error) {
       this.showStatus('✗ Failed to export settings', 'error');
-      logger.error('Export error:', error);
+      logger.error('Export error:', error instanceof Error ? error : new Error(String(error)));
     }
   }
 
@@ -181,16 +183,21 @@ export class AdvancedTab extends LitElement {
           'ignoreHidden',
           'ignoreFilled',
           'ignoreDomains',
+          'approvedDomains',
+          'approvedUrls',
+          'requireApprovedSite',
           'enableLabelMatching',
           'enableSound',
           'enableAIDetection',
           'aiConfidenceThreshold',
           'customFields',
           'defaultPassword',
+          'fillPasswords',
           'minAge',
           'maxAge',
           'enableFileInput',
-          'fileInputTypes'
+          'fileInputTypes',
+          'disableIframeFill'
         ];
 
         const hasValidSettings = Object.keys(settingsToImport).some(key => validKeys.includes(key));
